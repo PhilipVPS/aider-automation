@@ -7,8 +7,7 @@ from main import ask_ai
 
 load_dotenv()
 
-TOKEN = os.getenv("8726531866:AAHsNwLd76b4J7QN40x4iLiXoM9Mg08w_BI
-")
+TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
