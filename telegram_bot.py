@@ -2,6 +2,7 @@ import os
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 from dotenv import load_dotenv
+from agents.writer_agent import write_section
 
 load_dotenv()
 
@@ -13,9 +14,16 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def writebook(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "✍️ Writing 500 words... (agent system will run here)"
-    )
+    await update.message.reply_text("✍️ Writing first section...")
+    
+    topic = "How to build discipline and focus"
+    content = await write_section(topic)
+    
+    # Limit to 4000 characters for Telegram
+    if len(content) > 4000:
+        content = content[:3997] + "..."
+    
+    await update.message.reply_text(content)
 
 app = ApplicationBuilder().token(TOKEN).build()
 
