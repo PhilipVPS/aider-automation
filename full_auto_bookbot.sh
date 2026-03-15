@@ -53,8 +53,9 @@ if [ ! -f "$SCRIPT_DIR/.env" ]; then
     exit 1
 fi
 
-# Create books directory if it doesn't exist
+# Create books and output directories if they don't exist
 mkdir -p "$SCRIPT_DIR/books"
+mkdir -p "$SCRIPT_DIR/output_books"
 
 # Create new tmux session
 echo "🚀 Starting new tmux session: $SESSION_NAME"
@@ -91,7 +92,8 @@ echo "  /writebook [Person Name]           # Start new biography"
 echo "  /status                            # Check progress"
 echo "  /stop                              # Pause writing"
 echo ""
-echo "📁 Books will be saved to: $SCRIPT_DIR/books/"
+echo "📁 Individual sections: $SCRIPT_DIR/books/"
+echo "📚 Complete books: $SCRIPT_DIR/output_books/"
 echo ""
 echo "🔍 To monitor the bot:"
 echo "  tmux attach -t $SESSION_NAME"

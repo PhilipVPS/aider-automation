@@ -6,7 +6,7 @@ from pathlib import Path
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 from dotenv import load_dotenv
-from agents.writer_agent import write_section, BOOK_STRUCTURE
+from agents.writer_agent import write_section, write_metadata, BOOK_STRUCTURE, METADATA_STRUCTURE
 
 load_dotenv()
 
@@ -30,7 +30,9 @@ async def load_progress():
         "current_section": "title_page",
         "is_writing": False,
         "completed_sections": [],
-        "chat_id": None
+        "completed_metadata": [],
+        "chat_id": None,
+        "stage": "book"  # "book" or "metadata"
     }
 
 async def save_progress(progress):
@@ -131,9 +133,12 @@ async def writebook(update: Update, context: ContextTypes.DEFAULT_TYPE):
     person_name = " ".join(context.args)
     chat_id = update.effective_chat.id
     
-    # Create book directory immediately
+    # Create output directories
     book_dir = Path(f"books/{person_name.replace(' ', '_')}")
     book_dir.mkdir(parents=True, exist_ok=True)
+    
+    output_dir = Path("output_books")
+    output_dir.mkdir(parents=True, exist_ok=True)
     
     # Reset progress for new book
     progress = {
@@ -141,20 +146,22 @@ async def writebook(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "current_section": "title_page",
         "is_writing": True,
         "completed_sections": [],
-        "chat_id": chat_id
+        "completed_metadata": [],
+        "chat_id": chat_id,
+        "stage": "book"
     }
     await save_progress(progress)
     
     await safe_send_message(update, 
-        f"🚀 Starting Amazon KDP Book Generation!\n\n"
+        f"🚀 Starting Complete Book Generation!\n\n"
         f"📖 Subject: {person_name}\n"
         f"✍️ Author: S.B. Philip\n"
         f"🎯 Target: Ages 9-14\n"
-        f"📚 Complete Package: Title + Copyright + TOC + Intro + 8 Chapters + Conclusion + Marketing\n"
-        f"📝 Total: ~20,000-25,000 words\n\n"
-        f"💾 Saving to: books/{person_name.replace(' ', '_')}/\n"
+        f"📚 Package: Title + Copyright + TOC + 8 Chapters + Conclusion + About Author\n"
+        f"📝 Total: ~20,000 words\n\n"
+        f"💾 Final output: output_books/{person_name.replace(' ', '_').lower()}.md\n"
         f"🤖 Fully autonomous - will complete entire book automatically!\n"
-        f"⚡ Starting with Title Page..."
+        f"⚡ Starting generation..."
     )
 
 
@@ -176,7 +183,7 @@ async def write_book_section(person_name, section_key):
         
         # Validate content quality
         min_length = 100
-        if section_key in ["introduction", "conclusion"] or section_key.startswith("chapter_"):
+        if section_key.startswith("chapter_"):
             min_length = 1000  # Chapters should be substantial
         
         if not content or len(content.strip()) < min_length:
@@ -184,7 +191,7 @@ async def write_book_section(person_name, section_key):
             return f"Error: Generated content too short. Please try again later."
         
         # Brief pause between sections to avoid rate limits
-        await asyncio.sleep(60)  # 60 seconds between sections for stability
+        await asyncio.sleep(45)  # 45 seconds between sections for stability
         
         return content
         
@@ -192,10 +199,92 @@ async def write_book_section(person_name, section_key):
         print(f"Error in write_book_section: {str(e)}")
         return f"Error generating section: {str(e)}"
 
+async def write_book_metadata(person_name, metadata_key):
+    """Write metadata with enhanced error handling"""
+    try:
+        print(f"Writing {METADATA_STRUCTURE[metadata_key]} for {person_name}")
+        
+        content = await retry_with_backoff(
+            write_metadata, person_name, metadata_key
+        )
+        
+        if not content or len(content.strip()) < 10:
+            print(f"Warning: Generated metadata too short for {metadata_key}")
+            return f"Error: Generated metadata too short. Please try again later."
+        
+        # Brief pause between metadata items
+        await asyncio.sleep(30)
+        
+        return content
+        
+    except Exception as e:
+        print(f"Error in write_book_metadata: {str(e)}")
+        return f"Error generating metadata: {str(e)}"
+
+async def assemble_complete_book(person_name, book_sections):
+    """Assemble all sections into a single Markdown file"""
+    try:
+        name_slug = person_name.replace(' ', '_').lower()
+        output_file = Path(f"output_books/{name_slug}.md")
+        
+        # Assemble the complete book
+        complete_book = []
+        
+        # Add each section in order
+        section_order = list(BOOK_STRUCTURE.keys())
+        for section_key in section_order:
+            if section_key in book_sections:
+                content = book_sections[section_key]
+                complete_book.append(content)
+                complete_book.append("\n\n---\n\n")  # Section separator
+        
+        # Write the complete book
+        async with aiofiles.open(output_file, "w", encoding="utf-8") as f:
+            await f.write("\n\n".join(complete_book))
+        
+        print(f"✅ Complete book assembled: {output_file}")
+        return str(output_file)
+        
+    except Exception as e:
+        print(f"Error assembling book: {e}")
+        return None
+
+async def create_metadata_file(person_name, metadata_sections):
+    """Create metadata file for publishing"""
+    try:
+        name_slug = person_name.replace(' ', '_').lower()
+        metadata_file = Path(f"output_books/{name_slug}_metadata.txt")
+        
+        metadata_content = []
+        metadata_content.append(f"BOOK METADATA - {person_name}: The Inspiring Story")
+        metadata_content.append("=" * 50)
+        metadata_content.append("")
+        
+        # Add each metadata item
+        metadata_order = list(METADATA_STRUCTURE.keys())
+        for metadata_key in metadata_order:
+            if metadata_key in metadata_sections:
+                title = METADATA_STRUCTURE[metadata_key]
+                content = metadata_sections[metadata_key]
+                metadata_content.append(f"{title.upper()}:")
+                metadata_content.append(content)
+                metadata_content.append("")
+        
+        # Write the metadata file
+        async with aiofiles.open(metadata_file, "w", encoding="utf-8") as f:
+            await f.write("\n".join(metadata_content))
+        
+        print(f"✅ Metadata file created: {metadata_file}")
+        return str(metadata_file)
+        
+    except Exception as e:
+        print(f"Error creating metadata file: {e}")
+        return None
+
 async def autonomous_writing_loop():
     """Main autonomous writing loop - runs continuously"""
     global app
-    print("🔄 Starting autonomous Amazon KDP writing loop...")
+    print("🔄 Starting autonomous book generation loop...")
     
     while True:
         try:
@@ -206,91 +295,147 @@ async def autonomous_writing_loop():
                 continue
             
             person_name = progress["current_person"]
-            section_key = progress["current_section"]
             chat_id = progress["chat_id"]
+            stage = progress.get("stage", "book")
             
-            # Create book directory
+            # Create directories
             book_dir = Path(f"books/{person_name.replace(' ', '_')}")
             book_dir.mkdir(parents=True, exist_ok=True)
             
-            section_title = BOOK_STRUCTURE[section_key]
-            
-            # Send status update
-            try:
-                if app and app.bot:
-                    await app.bot.send_message(chat_id=chat_id, text=f"📝 Writing {section_title}...")
-            except Exception as e:
-                print(f"Error sending status update: {e}")
-            
-            # Write section
-            print(f"📝 Writing {section_title} for {person_name}")
-            section_content = await write_book_section(person_name, section_key)
-            
-            # Check if content generation failed
-            if section_content.startswith("Error"):
-                print(f"Content generation failed: {section_content}")
-                await asyncio.sleep(60)  # Wait longer before retrying
-                continue
-            
-            # Save to individual file
-            section_file = book_dir / f"{section_key}.txt"
-            
-            try:
-                async with aiofiles.open(section_file, "w", encoding="utf-8") as f:
-                    await f.write(section_content)
+            if stage == "book":
+                section_key = progress["current_section"]
+                section_title = BOOK_STRUCTURE[section_key]
                 
-                print(f"✅ Saved {section_title} to {section_file}")
-                
-            except Exception as e:
-                print(f"Error saving section file: {e}")
-                await asyncio.sleep(30)
-                continue
-            
-            # Mark section as completed
-            progress["completed_sections"].append(section_key)
-            
-            # Send completion message
-            try:
-                if app and app.bot:
-                    await app.bot.send_message(chat_id=chat_id, text=f"✅ {section_title} completed")
-            except Exception as e:
-                print(f"Error sending completion message: {e}")
-            
-            # Move to next section
-            section_names = list(BOOK_STRUCTURE.keys())
-            current_idx = section_names.index(section_key)
-            
-            if current_idx < len(section_names) - 1:
-                progress["current_section"] = section_names[current_idx + 1]
-            else:
-                # Book completed!
-                progress["is_writing"] = False
+                # Send status update
                 try:
                     if app and app.bot:
-                        await app.bot.send_message(chat_id=chat_id, text=
-                            f"🎉 AMAZON KDP BOOK PACKAGE COMPLETED! 🎉\n\n"
-                            f"📚 {person_name}: The Inspiring Story\n"
-                            f"📁 Complete package saved in: books/{person_name.replace(' ', '_')}/\n"
-                            f"✍️ By S.B. Philip - Legacy Legends Press\n"
-                            f"🎯 Ready for Amazon KDP publishing!\n\n"
-                            f"📋 Package includes:\n"
-                            f"• Title Page & Copyright\n"
-                            f"• Table of Contents\n"
-                            f"• Introduction + 8 Chapters + Conclusion\n"
-                            f"• About Author & Marketing Materials\n"
-                            f"• Amazon Keywords & Categories\n"
-                            f"• AI Cover Art Prompt\n\n"
-                            f"🚀 Ready to upload to Amazon KDP!")
+                        await app.bot.send_message(chat_id=chat_id, text=f"📝 Writing {section_title}...")
                 except Exception as e:
-                    print(f"Error sending completion message: {e}")
+                    print(f"Error sending status update: {e}")
                 
-                print(f"🎉 Complete Amazon KDP book package finished for {person_name}!")
+                # Write section
+                print(f"📝 Writing {section_title} for {person_name}")
+                section_content = await write_book_section(person_name, section_key)
+                
+                # Check if content generation failed
+                if section_content.startswith("Error"):
+                    print(f"Content generation failed: {section_content}")
+                    await asyncio.sleep(60)
+                    continue
+                
+                # Save to individual file
+                section_file = book_dir / f"{section_key}.txt"
+                
+                try:
+                    async with aiofiles.open(section_file, "w", encoding="utf-8") as f:
+                        await f.write(section_content)
+                    
+                    print(f"✅ Saved {section_title} to {section_file}")
+                    
+                except Exception as e:
+                    print(f"Error saving section file: {e}")
+                    await asyncio.sleep(30)
+                    continue
+                
+                # Mark section as completed
+                progress["completed_sections"].append(section_key)
+                
+                # Move to next section
+                section_names = list(BOOK_STRUCTURE.keys())
+                current_idx = section_names.index(section_key)
+                
+                if current_idx < len(section_names) - 1:
+                    progress["current_section"] = section_names[current_idx + 1]
+                else:
+                    # Book sections completed, move to metadata
+                    progress["stage"] = "metadata"
+                    progress["current_section"] = list(METADATA_STRUCTURE.keys())[0]
+                
+            elif stage == "metadata":
+                metadata_key = progress["current_section"]
+                metadata_title = METADATA_STRUCTURE[metadata_key]
+                
+                # Write metadata
+                print(f"📝 Writing {metadata_title} for {person_name}")
+                metadata_content = await write_book_metadata(person_name, metadata_key)
+                
+                # Check if content generation failed
+                if metadata_content.startswith("Error"):
+                    print(f"Metadata generation failed: {metadata_content}")
+                    await asyncio.sleep(60)
+                    continue
+                
+                # Save metadata to file
+                metadata_file = book_dir / f"{metadata_key}.txt"
+                
+                try:
+                    async with aiofiles.open(metadata_file, "w", encoding="utf-8") as f:
+                        await f.write(metadata_content)
+                    
+                    print(f"✅ Saved {metadata_title} to {metadata_file}")
+                    
+                except Exception as e:
+                    print(f"Error saving metadata file: {e}")
+                    await asyncio.sleep(30)
+                    continue
+                
+                # Mark metadata as completed
+                progress["completed_metadata"].append(metadata_key)
+                
+                # Move to next metadata item
+                metadata_names = list(METADATA_STRUCTURE.keys())
+                current_idx = metadata_names.index(metadata_key)
+                
+                if current_idx < len(metadata_names) - 1:
+                    progress["current_section"] = metadata_names[current_idx + 1]
+                else:
+                    # All content completed, assemble final files
+                    print("🔄 Assembling complete book...")
+                    
+                    # Load all book sections
+                    book_sections = {}
+                    for section_key in BOOK_STRUCTURE.keys():
+                        section_file = book_dir / f"{section_key}.txt"
+                        if section_file.exists():
+                            async with aiofiles.open(section_file, "r", encoding="utf-8") as f:
+                                book_sections[section_key] = await f.read()
+                    
+                    # Load all metadata
+                    metadata_sections = {}
+                    for metadata_key in METADATA_STRUCTURE.keys():
+                        metadata_file = book_dir / f"{metadata_key}.txt"
+                        if metadata_file.exists():
+                            async with aiofiles.open(metadata_file, "r", encoding="utf-8") as f:
+                                metadata_sections[metadata_key] = await f.read()
+                    
+                    # Assemble complete book
+                    book_file = await assemble_complete_book(person_name, book_sections)
+                    metadata_file = await create_metadata_file(person_name, metadata_sections)
+                    
+                    # Mark as completed
+                    progress["is_writing"] = False
+                    
+                    # Send completion message
+                    try:
+                        if app and app.bot:
+                            name_slug = person_name.replace(' ', '_').lower()
+                            await app.bot.send_message(chat_id=chat_id, text=
+                                f"🎉 Your book has been generated successfully! 🎉\n\n"
+                                f"📚 {person_name}: The Inspiring Story\n"
+                                f"✍️ By S.B. Philip - Legacy Legends Press\n\n"
+                                f"📁 Complete book: output_books/{name_slug}.md\n"
+                                f"📋 Metadata: output_books/{name_slug}_metadata.txt\n\n"
+                                f"🚀 Ready for Amazon KDP publishing!")
+                    except Exception as e:
+                        print(f"Error sending completion message: {e}")
+                    
+                    print(f"🎉 Complete book package finished for {person_name}!")
             
             await save_progress(progress)
             
         except Exception as e:
             print(f"Error in writing loop: {e}")
-            await asyncio.sleep(30)  # Wait before retrying
+            await asyncio.sleep(30)
             
             # Try to mark as not writing to prevent infinite loops
             try:
