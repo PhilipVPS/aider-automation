@@ -143,7 +143,7 @@ async def write_section(person_name, section_key):
                     content = result["choices"][0]["message"]["content"]
                     # Ensure content is properly formatted and market-ready
                     if not content.strip():
-                        return f"Error: Empty response from API for {chapter_title}"
+                        return f"Error: Empty response from API for {section_title}"
                     return content
                 else:
                     error_msg = result.get('error', {})
