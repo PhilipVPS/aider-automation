@@ -27,11 +27,9 @@ async def load_progress():
     
     return {
         "current_person": None,
-        "current_chapter": "introduction",
-        "current_section": 1,
-        "sections_per_chapter": 3,
+        "current_section": "title_page",
         "is_writing": False,
-        "completed_chapters": [],
+        "completed_sections": [],
         "chat_id": None
     }
 
@@ -76,16 +74,16 @@ async def retry_with_backoff(func, *args, max_retries=3, **kwargs):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await safe_send_message(update, 
-        "📚 Legacy Legends Press - Autonomous Biography Generator\n"
+        "📚 Legacy Legends Press - Autonomous AI Publishing System\n"
         "✍️ By S.B. Philip\n\n"
         "Commands:\n"
-        "/writebook [Person Name] - Start new biography\n"
-        "/nextchapter - Continue current chapter\n" 
+        "/writebook [Person Name] - Generate complete Amazon KDP book\n"
         "/status - Show progress\n"
         "/stop - Stop writing\n\n"
-        "📖 Creates market-ready biographies for ages 9-14\n"
-        "🏗️ Structure: Intro + 6 Chapters + Conclusion\n"
-        "📝 1,500-2,500 words per chapter"
+        "📖 Creates complete Amazon KDP-ready biographies for ages 9-14\n"
+        "🏗️ Structure: Title Page + Copyright + TOC + Intro + 8 Chapters + Conclusion + Marketing\n"
+        "📝 1,500-2,500 words per chapter\n"
+        "🚀 Fully autonomous - no manual intervention required"
     )
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -95,24 +93,25 @@ async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await safe_send_message(update, "📚 No book in progress. Use /writebook [Person Name] to start!")
         return
     
-    chapter_names = list(BOOK_STRUCTURE.keys())
-    current_idx = chapter_names.index(progress["current_chapter"])
-    total_chapters = len(chapter_names)
+    section_names = list(BOOK_STRUCTURE.keys())
+    current_idx = section_names.index(progress["current_section"]) if progress["current_section"] in section_names else 0
+    total_sections = len(section_names)
     
-    status_text = f"📊 Legacy Legends Press Progress\n\n"
+    status_text = f"📊 Legacy Legends Press - Amazon KDP Progress\n\n"
     status_text += f"📖 Person: {progress['current_person']}\n"
-    status_text += f"📝 Chapter: {BOOK_STRUCTURE[progress['current_chapter']]}\n"
-    status_text += f"📄 Section: {progress['current_section']}/{progress['sections_per_chapter']}\n"
-    status_text += f"✅ Completed: {len(progress['completed_chapters'])}/{total_chapters}\n"
+    status_text += f"📝 Current: {BOOK_STRUCTURE.get(progress['current_section'], 'Unknown')}\n"
+    status_text += f"✅ Completed: {len(progress['completed_sections'])}/{total_sections}\n"
     status_text += f"🔄 Status: {'✍️ Writing' if progress['is_writing'] else '⏸️ Idle'}\n\n"
     
-    # Show completed chapters
-    if progress['completed_chapters']:
-        status_text += "✅ Completed Chapters:\n"
-        for chapter in progress['completed_chapters']:
-            status_text += f"   • {BOOK_STRUCTURE[chapter]}\n"
+    # Show completed sections
+    if progress['completed_sections']:
+        status_text += "✅ Completed Sections:\n"
+        for section in progress['completed_sections'][-5:]:  # Show last 5
+            status_text += f"   • {BOOK_STRUCTURE.get(section, section)}\n"
+        if len(progress['completed_sections']) > 5:
+            status_text += f"   ... and {len(progress['completed_sections']) - 5} more\n"
     
-    progress_percent = (len(progress['completed_chapters']) / total_chapters) * 100
+    progress_percent = (len(progress['completed_sections']) / total_sections) * 100
     status_text += f"\n📈 Overall Progress: {progress_percent:.1f}%"
     
     await safe_send_message(update, status_text)
@@ -139,48 +138,25 @@ async def writebook(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Reset progress for new book
     progress = {
         "current_person": person_name,
-        "current_chapter": "introduction", 
-        "current_section": 1,
-        "sections_per_chapter": 3,
+        "current_section": "title_page",
         "is_writing": True,
-        "completed_chapters": [],
+        "completed_sections": [],
         "chat_id": chat_id
     }
     await save_progress(progress)
     
     await safe_send_message(update, 
-        f"🚀 Starting Legacy Legends Press biography!\n\n"
+        f"🚀 Starting Amazon KDP Book Generation!\n\n"
         f"📖 Subject: {person_name}\n"
         f"✍️ Author: S.B. Philip\n"
         f"🎯 Target: Ages 9-14\n"
-        f"📚 Structure: 8 chapters (12,000-20,000 words)\n\n"
+        f"📚 Complete Package: Title + Copyright + TOC + Intro + 8 Chapters + Conclusion + Marketing\n"
+        f"📝 Total: ~20,000-25,000 words\n\n"
         f"💾 Saving to: books/{person_name.replace(' ', '_')}/\n"
-        f"⚡ Writing will continue automatically..."
+        f"🤖 Fully autonomous - will complete entire book automatically!\n"
+        f"⚡ Starting with Title Page..."
     )
-    
-    # The autonomous writing loop is already running, no need to start it again
 
-async def nextchapter(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    progress = await load_progress()
-    
-    if not progress["current_person"]:
-        await safe_send_message(update, "📚 No book in progress. Use /writebook [Person Name] to start!")
-        return
-    
-    chapter_names = list(BOOK_STRUCTURE.keys())
-    current_idx = chapter_names.index(progress["current_chapter"])
-    
-    if current_idx >= len(chapter_names) - 1:
-        await safe_send_message(update, "🎉 Book is already complete!")
-        return
-    
-    # Move to next chapter
-    progress["current_chapter"] = chapter_names[current_idx + 1]
-    progress["current_section"] = 1
-    await save_progress(progress)
-    
-    next_title = BOOK_STRUCTURE[progress["current_chapter"]]
-    await safe_send_message(update, f"📖 Moving to: {next_title}")
 
 async def stop_writing(update: Update, context: ContextTypes.DEFAULT_TYPE):
     progress = await load_progress()
@@ -189,33 +165,37 @@ async def stop_writing(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     await safe_send_message(update, "⏹️ Writing stopped. Use /nextchapter to resume or /writebook [Person] for new book.")
 
-async def write_chapter_section(person_name, chapter_key, section_num, total_sections):
-    """Write a single 500-word section with enhanced error handling"""
+async def write_book_section(person_name, section_key):
+    """Write a complete book section with enhanced error handling"""
     try:
-        print(f"Writing {BOOK_STRUCTURE[chapter_key]} - Section {section_num}/{total_sections} for {person_name}")
+        print(f"Writing {BOOK_STRUCTURE[section_key]} for {person_name}")
         
         content = await retry_with_backoff(
-            write_section, person_name, chapter_key, section_num, total_sections
+            write_section, person_name, section_key
         )
         
         # Validate content quality
-        if not content or len(content.strip()) < 100:
-            print(f"Warning: Generated content too short for {chapter_key} section {section_num}")
+        min_length = 100
+        if section_key in ["introduction", "conclusion"] or section_key.startswith("chapter_"):
+            min_length = 1000  # Chapters should be substantial
+        
+        if not content or len(content.strip()) < min_length:
+            print(f"Warning: Generated content too short for {section_key}")
             return f"Error: Generated content too short. Please try again later."
         
         # Brief pause between sections to avoid rate limits
-        await asyncio.sleep(45)  # 45 seconds between sections for stability
+        await asyncio.sleep(60)  # 60 seconds between sections for stability
         
         return content
         
     except Exception as e:
-        print(f"Error in write_chapter_section: {str(e)}")
+        print(f"Error in write_book_section: {str(e)}")
         return f"Error generating section: {str(e)}"
 
 async def autonomous_writing_loop():
     """Main autonomous writing loop - runs continuously"""
     global app
-    print("🔄 Starting autonomous writing loop...")
+    print("🔄 Starting autonomous Amazon KDP writing loop...")
     
     while True:
         try:
@@ -226,30 +206,25 @@ async def autonomous_writing_loop():
                 continue
             
             person_name = progress["current_person"]
-            chapter_key = progress["current_chapter"]
-            section_num = progress["current_section"]
-            sections_per_chapter = progress["sections_per_chapter"]
+            section_key = progress["current_section"]
             chat_id = progress["chat_id"]
             
             # Create book directory
             book_dir = Path(f"books/{person_name.replace(' ', '_')}")
             book_dir.mkdir(parents=True, exist_ok=True)
             
-            chapter_title = BOOK_STRUCTURE[chapter_key]
+            section_title = BOOK_STRUCTURE[section_key]
             
-            # Send status update for new chapters
-            if section_num == 1:
-                try:
-                    if app and app.bot:
-                        await app.bot.send_message(chat_id=chat_id, text=f"📖 {chapter_title}: In Process")
-                except Exception as e:
-                    print(f"Error sending status update: {e}")
+            # Send status update
+            try:
+                if app and app.bot:
+                    await app.bot.send_message(chat_id=chat_id, text=f"📝 Writing {section_title}...")
+            except Exception as e:
+                print(f"Error sending status update: {e}")
             
             # Write section
-            print(f"📝 Writing {chapter_title} - Section {section_num}/{sections_per_chapter}")
-            section_content = await write_chapter_section(
-                person_name, chapter_key, section_num, sections_per_chapter
-            )
+            print(f"📝 Writing {section_title} for {person_name}")
+            section_content = await write_book_section(person_name, section_key)
             
             # Check if content generation failed
             if section_content.startswith("Error"):
@@ -257,66 +232,59 @@ async def autonomous_writing_loop():
                 await asyncio.sleep(60)  # Wait longer before retrying
                 continue
             
-            # Save to chapter file
-            chapter_file = book_dir / f"{chapter_key}.txt"
+            # Save to individual file
+            section_file = book_dir / f"{section_key}.txt"
             
             try:
-                if section_num == 1:
-                    # Start new chapter file
-                    async with aiofiles.open(chapter_file, "w", encoding="utf-8") as f:
-                        await f.write(f"{chapter_title}\n")
-                        await f.write("=" * len(chapter_title) + "\n\n")
-                        await f.write("Published by Legacy Legends Press\n")
-                        await f.write("Written by S.B. Philip\n\n")
-                        await f.write(section_content)
-                else:
-                    # Append to existing chapter
-                    async with aiofiles.open(chapter_file, "a", encoding="utf-8") as f:
-                        await f.write(f"\n\n{section_content}")
+                async with aiofiles.open(section_file, "w", encoding="utf-8") as f:
+                    await f.write(section_content)
                 
-                print(f"✅ Saved section {section_num} to {chapter_file}")
+                print(f"✅ Saved {section_title} to {section_file}")
                 
             except Exception as e:
-                print(f"Error saving chapter file: {e}")
+                print(f"Error saving section file: {e}")
                 await asyncio.sleep(30)
                 continue
             
-            # Update progress
-            if section_num < sections_per_chapter:
-                progress["current_section"] = section_num + 1
+            # Mark section as completed
+            progress["completed_sections"].append(section_key)
+            
+            # Send completion message
+            try:
+                if app and app.bot:
+                    await app.bot.send_message(chat_id=chat_id, text=f"✅ {section_title} completed")
+            except Exception as e:
+                print(f"Error sending completion message: {e}")
+            
+            # Move to next section
+            section_names = list(BOOK_STRUCTURE.keys())
+            current_idx = section_names.index(section_key)
+            
+            if current_idx < len(section_names) - 1:
+                progress["current_section"] = section_names[current_idx + 1]
             else:
-                # Chapter completed
-                progress["completed_chapters"].append(chapter_key)
-                
-                # Send completion message
+                # Book completed!
+                progress["is_writing"] = False
                 try:
                     if app and app.bot:
-                        await app.bot.send_message(chat_id=chat_id, text=f"✅ {chapter_title}: Finished")
+                        await app.bot.send_message(chat_id=chat_id, text=
+                            f"🎉 AMAZON KDP BOOK PACKAGE COMPLETED! 🎉\n\n"
+                            f"📚 {person_name}: The Inspiring Story\n"
+                            f"📁 Complete package saved in: books/{person_name.replace(' ', '_')}/\n"
+                            f"✍️ By S.B. Philip - Legacy Legends Press\n"
+                            f"🎯 Ready for Amazon KDP publishing!\n\n"
+                            f"📋 Package includes:\n"
+                            f"• Title Page & Copyright\n"
+                            f"• Table of Contents\n"
+                            f"• Introduction + 8 Chapters + Conclusion\n"
+                            f"• About Author & Marketing Materials\n"
+                            f"• Amazon Keywords & Categories\n"
+                            f"• AI Cover Art Prompt\n\n"
+                            f"🚀 Ready to upload to Amazon KDP!")
                 except Exception as e:
                     print(f"Error sending completion message: {e}")
                 
-                # Move to next chapter
-                chapter_names = list(BOOK_STRUCTURE.keys())
-                current_idx = chapter_names.index(chapter_key)
-                
-                if current_idx < len(chapter_names) - 1:
-                    progress["current_chapter"] = chapter_names[current_idx + 1]
-                    progress["current_section"] = 1
-                else:
-                    # Book completed!
-                    progress["is_writing"] = False
-                    try:
-                        if app and app.bot:
-                            await app.bot.send_message(chat_id=chat_id, text=
-                                f"🎉 BOOK COMPLETED! 🎉\n\n"
-                                f"📚 {person_name} biography finished!\n"
-                                f"📁 Saved in: books/{person_name.replace(' ', '_')}/\n"
-                                f"✍️ By S.B. Philip - Legacy Legends Press\n"
-                                f"🎯 Market-ready for ages 9-14")
-                    except Exception as e:
-                        print(f"Error sending completion message: {e}")
-                    
-                    print(f"🎉 Book completed for {person_name}!")
+                print(f"🎉 Complete Amazon KDP book package finished for {person_name}!")
             
             await save_progress(progress)
             
@@ -344,12 +312,12 @@ async def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("writebook", writebook))
     app.add_handler(CommandHandler("status", status))
-    app.add_handler(CommandHandler("nextchapter", nextchapter))
     app.add_handler(CommandHandler("stop", stop_writing))
 
     print("🤖 Legacy Legends Press Bot running...")
-    print("📚 Autonomous biography generator ready")
+    print("📚 Autonomous Amazon KDP publishing system ready")
     print("🔄 Designed for 24/7 VPS operation")
+    print("🚀 Generates complete book packages automatically")
 
     # Start the writing loop
     asyncio.create_task(autonomous_writing_loop())
