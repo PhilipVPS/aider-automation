@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
-MODEL = os.getenv("MODEL", "google/gemini-2.0-flash-exp:free")
+MODEL = os.getenv("MODEL", "openrouter/google/gemini-2.0")
 
 # Book structure for Legacy Legends Press
 BOOK_STRUCTURE = {
@@ -73,7 +73,9 @@ async def write_section(person_name, chapter_key, section_num=1, total_sections=
 
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://github.com/legacy-legends-press",
+        "X-Title": "Legacy Legends Press Biography Bot"
     }
     
     data = {
@@ -85,7 +87,7 @@ async def write_section(person_name, chapter_key, section_num=1, total_sections=
         "temperature": 0.7
     }
     
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as session:
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as session:
         try:
             async with session.post(
                 "https://openrouter.ai/api/v1/chat/completions",
@@ -95,13 +97,20 @@ async def write_section(person_name, chapter_key, section_num=1, total_sections=
                 result = await response.json()
                 
                 if response.status == 200:
-                    return result["choices"][0]["message"]["content"]
+                    content = result["choices"][0]["message"]["content"]
+                    # Ensure content is properly formatted and market-ready
+                    if not content.strip():
+                        return f"Error: Empty response from API for {chapter_title}"
+                    return content
                 else:
                     error_msg = result.get('error', {})
                     if isinstance(error_msg, dict):
                         error_msg = error_msg.get('message', 'Unknown error')
+                    print(f"API Error {response.status}: {error_msg}")
                     return f"Error generating content: {error_msg}"
         except asyncio.TimeoutError:
+            print("API request timed out")
             return "Error: Request timed out. Please try again."
         except Exception as e:
+            print(f"API connection error: {str(e)}")
             return f"Error connecting to API: {str(e)}"
