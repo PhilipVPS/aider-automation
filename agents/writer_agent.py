@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
-MODEL = os.getenv("MODEL", "google/gemini-flash-1.5")
+MODEL = os.getenv("MODEL", "openai/gpt-4o-mini")
 
 # Complete book structure for Amazon KDP publishing
 BOOK_STRUCTURE = {
@@ -35,10 +35,11 @@ METADATA_STRUCTURE = {
     "cover_prompt": "AI Cover Prompt"
 }
 
-async def write_section(person_name, section_key):
-    """Generate complete section for Amazon KDP-ready biography"""
+async def write_section(person_name, section_key, retry_count=0):
+    """Generate complete section for Amazon KDP-ready biography with retry logic"""
     
     section_title = BOOK_STRUCTURE[section_key]
+    max_retries = 3
     
     # Create detailed prompts for each section type
     section_prompts = {
@@ -148,22 +149,73 @@ Use proper Markdown formatting with page number placeholders.""",
                 
                 if response.status == 200:
                     content = result["choices"][0]["message"]["content"]
-                    # Ensure content is properly formatted and market-ready
+                    
+                    # For title page, accept any non-empty content
+                    if section_key == "title_page":
+                        if content.strip():
+                            return content
+                        else:
+                            # Provide fallback title page if AI returns empty
+                            return f"""# {person_name}: The Inspiring Story
+
+## An Inspiring Biography for Young Readers (Ages 9-14)
+
+**By S.B. Philip**
+
+**Legacy Legends Press**
+
+---
+
+*Inspiring the next generation through remarkable stories*"""
+                    
+                    # For other sections, check for reasonable content length
                     if not content.strip():
-                        return f"Error: Empty response from API for {section_title}"
+                        if retry_count < max_retries:
+                            print(f"Empty response for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
+                            await asyncio.sleep(2)  # Brief delay before retry
+                            return await write_section(person_name, section_key, retry_count + 1)
+                        else:
+                            return f"Error: Failed to generate content for {section_title} after {max_retries} attempts. Please try again later."
+                    
+                    # For chapters, check minimum length (but not title page)
+                    if section_key.startswith("chapter_") and len(content.strip()) < 500:
+                        if retry_count < max_retries:
+                            print(f"Short response for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
+                            await asyncio.sleep(2)
+                            return await write_section(person_name, section_key, retry_count + 1)
+                        else:
+                            return f"Error: Failed to generate adequate content for {section_title} after {max_retries} attempts. Please try again later."
+                    
                     return content
                 else:
                     error_msg = result.get('error', {})
                     if isinstance(error_msg, dict):
                         error_msg = error_msg.get('message', 'Unknown error')
-                    print(f"API Error {response.status}: {error_msg}")
-                    return f"Error generating content: {error_msg}"
+                    
+                    if retry_count < max_retries:
+                        print(f"API Error {response.status} for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
+                        await asyncio.sleep(2)
+                        return await write_section(person_name, section_key, retry_count + 1)
+                    else:
+                        print(f"API Error {response.status}: {error_msg}")
+                        return f"Error: Failed to generate {section_title} after {max_retries} attempts. API Error: {error_msg}"
+                        
         except asyncio.TimeoutError:
-            print("API request timed out")
-            return "Error: Request timed out. Please try again."
+            if retry_count < max_retries:
+                print(f"Timeout for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
+                await asyncio.sleep(2)
+                return await write_section(person_name, section_key, retry_count + 1)
+            else:
+                print("API request timed out after retries")
+                return f"Error: Request timed out for {section_title} after {max_retries} attempts. Please try again later."
         except Exception as e:
-            print(f"API connection error: {str(e)}")
-            return f"Error connecting to API: {str(e)}"
+            if retry_count < max_retries:
+                print(f"Connection error for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
+                await asyncio.sleep(2)
+                return await write_section(person_name, section_key, retry_count + 1)
+            else:
+                print(f"API connection error: {str(e)}")
+                return f"Error: Connection failed for {section_title} after {max_retries} attempts. {str(e)}"
 
 async def write_metadata(person_name, metadata_key):
     """Generate metadata for Amazon KDP publishing"""
