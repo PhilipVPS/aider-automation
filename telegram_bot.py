@@ -443,7 +443,17 @@ async def autonomous_writing_loop():
                     # Send completion message
                     try:
                         if app and app.bot:
-                            await app.bot.send_message(chat_id=chat_id, text="Your book has been generated successfully.")
+                            completion_msg = f"🎉 **BOOK COMPLETE!** 📚\n\n"
+                            completion_msg += f"✅ **{person_name}: The Inspiring Story** by S.B. Philip\n\n"
+                            completion_msg += f"📖 **Complete Package Generated:**\n"
+                            completion_msg += f"• Full book: output_books/{person_name.replace(' ', '_').lower()}.md\n"
+                            completion_msg += f"• Publishing metadata: output_books/{person_name.replace(' ', '_').lower()}_metadata.txt\n\n"
+                            completion_msg += f"🚀 **Ready for Amazon KDP!**\n"
+                            completion_msg += f"📊 Total: {len(BOOK_STRUCTURE)} sections + {len(METADATA_STRUCTURE)} metadata items\n"
+                            completion_msg += f"🎯 Target: Ages 9-14\n\n"
+                            completion_msg += f"Use /writebook [Person Name] to generate another book!"
+                            
+                            await app.bot.send_message(chat_id=chat_id, text=completion_msg)
                     except Exception as e:
                         print(f"Error sending completion message: {e}")
                     
