@@ -85,15 +85,23 @@ async def write_section(person_name, chapter_key, section_num=1, total_sections=
         "temperature": 0.7
     }
     
-    async with aiohttp.ClientSession() as session:
-        async with session.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers=headers,
-            json=data
-        ) as response:
-            result = await response.json()
-            
-            if response.status == 200:
-                return result["choices"][0]["message"]["content"]
-            else:
-                return f"Error generating content: {result.get('error', 'Unknown error')}"
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as session:
+        try:
+            async with session.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers=headers,
+                json=data
+            ) as response:
+                result = await response.json()
+                
+                if response.status == 200:
+                    return result["choices"][0]["message"]["content"]
+                else:
+                    error_msg = result.get('error', {})
+                    if isinstance(error_msg, dict):
+                        error_msg = error_msg.get('message', 'Unknown error')
+                    return f"Error generating content: {error_msg}"
+        except asyncio.TimeoutError:
+            return "Error: Request timed out. Please try again."
+        except Exception as e:
+            return f"Error connecting to API: {str(e)}"

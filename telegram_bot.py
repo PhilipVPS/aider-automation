@@ -52,7 +52,9 @@ async def safe_send_message(update_or_chat_id, text, context=None):
         if isinstance(update_or_chat_id, Update):
             await update_or_chat_id.message.reply_text(text)
         else:
-            await context.bot.send_message(chat_id=update_or_chat_id, text=text)
+            # Get the application instance for sending messages
+            from telegram_bot import app
+            await app.bot.send_message(chat_id=update_or_chat_id, text=text)
     except Exception as e:
         print(f"Error sending message: {e}")
 
@@ -187,8 +189,8 @@ async def write_chapter_section(person_name, chapter_key, section_num, total_sec
             write_section, person_name, chapter_key, section_num, total_sections
         )
         
-        # Simulate writing/critique/rewrite time
-        await asyncio.sleep(120)  # 2 minutes between sections
+        # Brief pause between sections to avoid rate limits
+        await asyncio.sleep(30)  # 30 seconds between sections
         
         return content
         
@@ -197,6 +199,7 @@ async def write_chapter_section(person_name, chapter_key, section_num, total_sec
 
 async def autonomous_writing_loop():
     """Main autonomous writing loop"""
+    global app
     try:
         while True:
             progress = await load_progress()
@@ -219,7 +222,10 @@ async def autonomous_writing_loop():
             
             # Send status update
             if section_num == 1:
-                await safe_send_message(chat_id, f"📖 {chapter_title}: In Process", None)
+                try:
+                    await app.bot.send_message(chat_id=chat_id, text=f"📖 {chapter_title}: In Process")
+                except Exception as e:
+                    print(f"Error sending status update: {e}")
             
             # Write section
             section_content = await write_chapter_section(
@@ -250,7 +256,10 @@ async def autonomous_writing_loop():
                 progress["completed_chapters"].append(chapter_key)
                 
                 # Send completion message
-                await safe_send_message(chat_id, f"✅ {chapter_title}: Finished", None)
+                try:
+                    await app.bot.send_message(chat_id=chat_id, text=f"✅ {chapter_title}: Finished")
+                except Exception as e:
+                    print(f"Error sending completion message: {e}")
                 
                 # Move to next chapter
                 chapter_names = list(BOOK_STRUCTURE.keys())
@@ -261,16 +270,22 @@ async def autonomous_writing_loop():
                     progress["current_section"] = 1
                     
                     next_title = BOOK_STRUCTURE[progress["current_chapter"]]
-                    await safe_send_message(chat_id, f"📖 {next_title}: In Process", None)
+                    try:
+                        await app.bot.send_message(chat_id=chat_id, text=f"📖 {next_title}: In Process")
+                    except Exception as e:
+                        print(f"Error sending next chapter message: {e}")
                 else:
                     # Book completed!
                     progress["is_writing"] = False
-                    await safe_send_message(chat_id, 
-                        f"🎉 BOOK COMPLETED! 🎉\n\n"
-                        f"📚 {person_name} biography finished!\n"
-                        f"📁 Saved in: books/{person_name.replace(' ', '_')}/\n"
-                        f"✍️ By S.B. Philip - Legacy Legends Press\n"
-                        f"🎯 Market-ready for ages 9-14", None)
+                    try:
+                        await app.bot.send_message(chat_id=chat_id, text=
+                            f"🎉 BOOK COMPLETED! 🎉\n\n"
+                            f"📚 {person_name} biography finished!\n"
+                            f"📁 Saved in: books/{person_name.replace(' ', '_')}/\n"
+                            f"✍️ By S.B. Philip - Legacy Legends Press\n"
+                            f"🎯 Market-ready for ages 9-14")
+                    except Exception as e:
+                        print(f"Error sending completion message: {e}")
             
             await save_progress(progress)
             
@@ -280,20 +295,41 @@ async def autonomous_writing_loop():
         progress["is_writing"] = False
         await save_progress(progress)
 
-# Initialize bot
-app = ApplicationBuilder().token(TOKEN).build()
+async def main():
+    """Main function to run the bot"""
+    global app
+    
+    # Initialize bot
+    app = ApplicationBuilder().token(TOKEN).build()
 
-app.add_handler(CommandHandler("start", start))
-app.add_handler(CommandHandler("writebook", writebook))
-app.add_handler(CommandHandler("status", status))
-app.add_handler(CommandHandler("nextchapter", nextchapter))
-app.add_handler(CommandHandler("stop", stop_writing))
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("writebook", writebook))
+    app.add_handler(CommandHandler("status", status))
+    app.add_handler(CommandHandler("nextchapter", nextchapter))
+    app.add_handler(CommandHandler("stop", stop_writing))
 
-print("🤖 Legacy Legends Press Bot running...")
-print("📚 Autonomous biography generator ready")
-print("🔄 Designed for 24/7 VPS operation")
+    print("🤖 Legacy Legends Press Bot running...")
+    print("📚 Autonomous biography generator ready")
+    print("🔄 Designed for 24/7 VPS operation")
 
-# Start the writing loop
-asyncio.create_task(autonomous_writing_loop())
+    # Start the writing loop
+    asyncio.create_task(autonomous_writing_loop())
 
-app.run_polling()
+    # Start polling
+    await app.initialize()
+    await app.start()
+    await app.updater.start_polling()
+    
+    try:
+        # Keep the bot running
+        while True:
+            await asyncio.sleep(1)
+    except KeyboardInterrupt:
+        print("🛑 Bot stopping...")
+    finally:
+        await app.updater.stop()
+        await app.stop()
+        await app.shutdown()
+
+if __name__ == "__main__":
+    asyncio.run(main())
