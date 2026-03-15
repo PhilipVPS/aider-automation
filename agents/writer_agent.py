@@ -11,9 +11,7 @@ MODEL = os.getenv("MODEL")
 async def write_section(topic):
     """Generate a 500-word section using OpenRouter API"""
     
-    prompt = f"""Write a compelling 500-word section about: {topic}
-
-Make it engaging, informative, and well-structured. Use clear paragraphs and practical insights that readers can apply immediately."""
+    prompt = f"""Write a professional book section about: {topic}. 500 words. Engaging narrative for global readers."""
 
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
