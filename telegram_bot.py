@@ -1,38 +1,26 @@
 import os
-from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
-
-from main import ask_ai
+from dotenv import load_dotenv
 
 load_dotenv()
 
-TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-
+TOKEN = os.getenv("TELEGRAM_TOKEN")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("📚 AI Book Agent is ready!")
+    await update.message.reply_text(
+        "📚 AI Book Empire Online.\n\nCommands:\n/writebook"
+    )
 
-
-async def write(update: Update, context: ContextTypes.DEFAULT_TYPE):
-
-    prompt = " ".join(context.args)
-
-    if not prompt:
-        await update.message.reply_text("Usage:\n/write book topic")
-        return
-
-    await update.message.reply_text("✍️ Writing... please wait")
-
-    result = ask_ai(prompt)
-
-    await update.message.reply_text(result[:4000])
-
+async def writebook(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "✍️ Writing 500 words... (agent system will run here)"
+    )
 
 app = ApplicationBuilder().token(TOKEN).build()
 
 app.add_handler(CommandHandler("start", start))
-app.add_handler(CommandHandler("write", write))
+app.add_handler(CommandHandler("writebook", writebook))
 
 print("Bot running...")
 
