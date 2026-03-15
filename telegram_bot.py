@@ -227,20 +227,24 @@ async def assemble_complete_book(person_name, book_sections):
         name_slug = person_name.replace(' ', '_').lower()
         output_file = Path(f"output_books/{name_slug}.md")
         
-        # Assemble the complete book
+        # Assemble the complete book with proper formatting
         complete_book = []
         
-        # Add each section in order
+        # Add each section in order with proper spacing
         section_order = list(BOOK_STRUCTURE.keys())
         for section_key in section_order:
             if section_key in book_sections:
-                content = book_sections[section_key]
+                content = book_sections[section_key].strip()
                 complete_book.append(content)
-                complete_book.append("\n\n---\n\n")  # Section separator
+                
+                # Add page break after each major section for KDP formatting
+                if section_key != "about_author":  # Don't add break after last section
+                    complete_book.append("\n\n\\pagebreak\n\n")
         
         # Write the complete book
+        final_content = "\n\n".join(complete_book)
         async with aiofiles.open(output_file, "w", encoding="utf-8") as f:
-            await f.write("\n\n".join(complete_book))
+            await f.write(final_content)
         
         print(f"✅ Complete book assembled: {output_file}")
         return str(output_file)
@@ -257,18 +261,39 @@ async def create_metadata_file(person_name, metadata_sections):
         
         metadata_content = []
         metadata_content.append(f"BOOK METADATA - {person_name}: The Inspiring Story")
-        metadata_content.append("=" * 50)
+        metadata_content.append("=" * 60)
         metadata_content.append("")
         
-        # Add each metadata item
-        metadata_order = list(METADATA_STRUCTURE.keys())
-        for metadata_key in metadata_order:
-            if metadata_key in metadata_sections:
-                title = METADATA_STRUCTURE[metadata_key]
-                content = metadata_sections[metadata_key]
-                metadata_content.append(f"{title.upper()}:")
-                metadata_content.append(content)
-                metadata_content.append("")
+        # Add metadata in specific order with proper formatting
+        if "title" in metadata_sections:
+            metadata_content.append("BOOK TITLE:")
+            metadata_content.append(metadata_sections["title"].strip())
+            metadata_content.append("")
+        
+        if "subtitle" in metadata_sections:
+            metadata_content.append("SUBTITLE:")
+            metadata_content.append(metadata_sections["subtitle"].strip())
+            metadata_content.append("")
+        
+        if "description" in metadata_sections:
+            metadata_content.append("BOOK DESCRIPTION:")
+            metadata_content.append(metadata_sections["description"].strip())
+            metadata_content.append("")
+        
+        if "keywords" in metadata_sections:
+            metadata_content.append("7 AMAZON KEYWORDS:")
+            metadata_content.append(metadata_sections["keywords"].strip())
+            metadata_content.append("")
+        
+        if "categories" in metadata_sections:
+            metadata_content.append("2 AMAZON CATEGORIES:")
+            metadata_content.append(metadata_sections["categories"].strip())
+            metadata_content.append("")
+        
+        if "cover_prompt" in metadata_sections:
+            metadata_content.append("SUGGESTED COVER PROMPT:")
+            metadata_content.append(metadata_sections["cover_prompt"].strip())
+            metadata_content.append("")
         
         # Write the metadata file
         async with aiofiles.open(metadata_file, "w", encoding="utf-8") as f:
@@ -418,14 +443,7 @@ async def autonomous_writing_loop():
                     # Send completion message
                     try:
                         if app and app.bot:
-                            name_slug = person_name.replace(' ', '_').lower()
-                            await app.bot.send_message(chat_id=chat_id, text=
-                                f"🎉 Your book has been generated successfully! 🎉\n\n"
-                                f"📚 {person_name}: The Inspiring Story\n"
-                                f"✍️ By S.B. Philip - Legacy Legends Press\n\n"
-                                f"📁 Complete book: output_books/{name_slug}.md\n"
-                                f"📋 Metadata: output_books/{name_slug}_metadata.txt\n\n"
-                                f"🚀 Ready for Amazon KDP publishing!")
+                            await app.bot.send_message(chat_id=chat_id, text="Your book has been generated successfully.")
                     except Exception as e:
                         print(f"Error sending completion message: {e}")
                     

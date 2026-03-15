@@ -46,7 +46,22 @@ async def write_section(person_name, section_key):
         
         "copyright": f"""Create a professional copyright page in Markdown format for "{person_name}: The Inspiring Story" by S.B. Philip, Legacy Legends Press. Include standard copyright notice, publication year 2024, ISBN placeholder, disclaimer about biographical content, and "All rights reserved" statement. Use proper Markdown formatting.""",
         
-        "toc": f"""Create a detailed Table of Contents in Markdown format for "{person_name}: The Inspiring Story". Include 8 chapters with descriptive titles, Conclusion, and About the Author. Use proper Markdown list formatting with page number placeholders.""",
+        "toc": f"""Create a detailed Table of Contents in Markdown format for "{person_name}: The Inspiring Story". Include these exact sections:
+        
+# Table of Contents
+
+1. Chapter 1: The Origin Story
+2. Chapter 2: The Turning Point  
+3. Chapter 3: The Failure Arc
+4. Chapter 4: The Great Achievement
+5. Chapter 5: A Day in the Life
+6. Chapter 6: Impact & Legacy
+7. Chapter 7: The Wisdom Years
+8. Chapter 8: The Final Chapter
+9. Conclusion: Your Turn
+10. About the Author
+
+Use proper Markdown formatting with page number placeholders.""",
         
         "chapter_1": f"""Write a complete 1500-2500 word Chapter 1 "The Origin Story" about {person_name}'s early life and childhood in Markdown format.
         For ages 9-14, Legacy Legends Press, by S.B. Philip. 
