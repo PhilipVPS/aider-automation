@@ -49,7 +49,7 @@ if [ ! -f "$SCRIPT_DIR/.env" ]; then
     echo "Please create .env file with:"
     echo "TELEGRAM_BOT_TOKEN=your_token_here"
     echo "OPENROUTER_API_KEY=your_key_here"
-    echo "MODEL=openrouter/google/gemini-2.0"
+    echo "MODEL=openai/gpt-4o-mini"
     exit 1
 fi
 

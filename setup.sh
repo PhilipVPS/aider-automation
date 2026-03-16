@@ -42,7 +42,7 @@ if [ ! -f "$SCRIPT_DIR/.env" ]; then
     cat > "$SCRIPT_DIR/.env" << 'EOF'
 # Legacy Legends Press Environment Variables
 OPENROUTER_API_KEY=sk-your-openrouter-key-here
-MODEL=openrouter/google/gemini-2.0
+MODEL=openai/gpt-4o-mini
 TELEGRAM_BOT_TOKEN=your-telegram-bot-token-here
 EOF
     echo "📝 Please edit $SCRIPT_DIR/.env with your actual API keys"
