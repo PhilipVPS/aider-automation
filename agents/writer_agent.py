@@ -1,4 +1,5 @@
 import os
+import json
 import asyncio
 import aiohttp
 from dotenv import load_dotenv
@@ -44,13 +45,16 @@ async def write_section(person_name, section_key, retry_count=0):
     # Validate API configuration
     if not OPENROUTER_API_KEY:
         print("❌ ERROR: OPENROUTER_API_KEY not found in environment variables")
+        print(f"❌ Available env vars: {list(os.environ.keys())}")
         return f"Error: Missing OpenRouter API key for {section_title}"
     
     if not MODEL:
         print("❌ ERROR: MODEL not found in environment variables")
         return f"Error: Missing model configuration for {section_title}"
     
-    print(f"🔧 API Config - Model: {MODEL}, Key: {OPENROUTER_API_KEY[:20]}...")
+    print(f"🔧 API Config - Model: {MODEL}")
+    print(f"🔧 API Key: {OPENROUTER_API_KEY[:20]}...{OPENROUTER_API_KEY[-4:]}")
+    print(f"🔧 API Endpoint: https://openrouter.ai/api/v1/chat/completions")
     
     # Create detailed prompts for each section type
     section_prompts = {
@@ -133,6 +137,8 @@ Use proper Markdown formatting with page number placeholders.""",
         "X-Title": "Legacy Legends Press Biography Bot"
     }
     
+    print(f"🔧 Request Headers: {dict(headers)}")
+    
     # Adjust max_tokens based on section type
     max_tokens = 4000  # Default for full chapters
     if section_key in ["title_page", "copyright", "toc"]:
@@ -152,7 +158,7 @@ Use proper Markdown formatting with page number placeholders.""",
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as session:
         try:
             print(f"🌐 Making API request to OpenRouter for {section_title}...")
-            print(f"📊 Request data: model={MODEL}, max_tokens={max_tokens}")
+            print(f"📊 Request data: {data}")
             
             async with session.post(
                 "https://openrouter.ai/api/v1/chat/completions",
@@ -160,23 +166,34 @@ Use proper Markdown formatting with page number placeholders.""",
                 json=data
             ) as response:
                 print(f"📡 API Response Status: {response.status}")
+                print(f"📡 Response Headers: {dict(response.headers)}")
+                
+                # Get raw response text first
+                response_text = await response.text()
+                print(f"📄 Raw Response: {response_text[:1000]}...")
                 
                 try:
-                    result = await response.json()
+                    result = json.loads(response_text) if response_text else {}
                 except Exception as json_error:
                     print(f"❌ JSON Parse Error: {json_error}")
-                    response_text = await response.text()
-                    print(f"📄 Raw Response: {response_text[:500]}...")
-                    return f"Error: Invalid JSON response for {section_title}"
+                    print(f"📄 Full Raw Response: {response_text}")
+                    return f"Error: Invalid JSON response for {section_title}. Status: {response.status}"
                 
                 if response.status == 200:
+                    if "choices" not in result or not result["choices"]:
+                        print(f"❌ No choices in API response: {result}")
+                        return f"Error: Invalid API response structure for {section_title}"
+                    
                     content = result["choices"][0]["message"]["content"]
+                    print(f"✅ Generated content length: {len(content)} characters")
                     
                     # For title page, accept any non-empty content
                     if section_key == "title_page":
                         if content.strip():
+                            print(f"✅ Title page generated successfully")
                             return content
                         else:
+                            print(f"⚠️ Empty title page, using fallback")
                             # Provide fallback title page if AI returns empty
                             return f"""# {person_name}: The Inspiring Story
 
@@ -254,7 +271,8 @@ async def write_metadata(person_name, metadata_key):
         print("❌ ERROR: OPENROUTER_API_KEY not found for metadata generation")
         return f"Error: Missing OpenRouter API key for {metadata_title}"
     
-    print(f"🔧 Metadata API Config - Model: {MODEL}, Key: {OPENROUTER_API_KEY[:20]}...")
+    print(f"🔧 Metadata API Config - Model: {MODEL}")
+    print(f"🔧 Metadata API Key: {OPENROUTER_API_KEY[:20]}...{OPENROUTER_API_KEY[-4:]}")
     
     # Create detailed prompts for metadata
     metadata_prompts = {
@@ -294,6 +312,7 @@ Books > Teen & Young Adult > Biographies""",
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as session:
         try:
             print(f"🌐 Making metadata API request for {metadata_title}...")
+            print(f"📊 Metadata Request data: {data}")
             
             async with session.post(
                 "https://openrouter.ai/api/v1/chat/completions",
@@ -302,13 +321,16 @@ Books > Teen & Young Adult > Biographies""",
             ) as response:
                 print(f"📡 Metadata API Response Status: {response.status}")
                 
+                # Get raw response text first
+                response_text = await response.text()
+                print(f"📄 Raw Metadata Response: {response_text[:1000]}...")
+                
                 try:
-                    result = await response.json()
+                    result = json.loads(response_text) if response_text else {}
                 except Exception as json_error:
                     print(f"❌ Metadata JSON Parse Error: {json_error}")
-                    response_text = await response.text()
-                    print(f"📄 Raw Metadata Response: {response_text[:500]}...")
-                    return f"Error: Invalid JSON response for {metadata_title}"
+                    print(f"📄 Full Raw Metadata Response: {response_text}")
+                    return f"Error: Invalid JSON response for {metadata_title}. Status: {response.status}"
                 
                 if response.status == 200:
                     content = result["choices"][0]["message"]["content"]
