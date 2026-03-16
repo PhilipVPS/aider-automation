@@ -41,6 +41,17 @@ async def write_section(person_name, section_key, retry_count=0):
     section_title = BOOK_STRUCTURE[section_key]
     max_retries = 3
     
+    # Validate API configuration
+    if not OPENROUTER_API_KEY:
+        print("❌ ERROR: OPENROUTER_API_KEY not found in environment variables")
+        return f"Error: Missing OpenRouter API key for {section_title}"
+    
+    if not MODEL:
+        print("❌ ERROR: MODEL not found in environment variables")
+        return f"Error: Missing model configuration for {section_title}"
+    
+    print(f"🔧 API Config - Model: {MODEL}, Key: {OPENROUTER_API_KEY[:20]}...")
+    
     # Create detailed prompts for each section type
     section_prompts = {
         "title_page": f"""Create a professional title page in Markdown format for the biography "{person_name}: The Inspiring Story" by S.B. Philip, published by Legacy Legends Press. Include subtitle "An Inspiring Biography for Young Readers (Ages 9-14)". Format with proper Markdown headers and spacing for KDP publishing.""",
@@ -140,12 +151,23 @@ Use proper Markdown formatting with page number placeholders.""",
     
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as session:
         try:
+            print(f"🌐 Making API request to OpenRouter for {section_title}...")
+            print(f"📊 Request data: model={MODEL}, max_tokens={max_tokens}")
+            
             async with session.post(
                 "https://openrouter.ai/api/v1/chat/completions",
                 headers=headers,
                 json=data
             ) as response:
-                result = await response.json()
+                print(f"📡 API Response Status: {response.status}")
+                
+                try:
+                    result = await response.json()
+                except Exception as json_error:
+                    print(f"❌ JSON Parse Error: {json_error}")
+                    response_text = await response.text()
+                    print(f"📄 Raw Response: {response_text[:500]}...")
+                    return f"Error: Invalid JSON response for {section_title}"
                 
                 if response.status == 200:
                     content = result["choices"][0]["message"]["content"]
@@ -192,35 +214,47 @@ Use proper Markdown formatting with page number placeholders.""",
                     if isinstance(error_msg, dict):
                         error_msg = error_msg.get('message', 'Unknown error')
                     
+                    print(f"❌ API Error {response.status}: {error_msg}")
+                    print(f"📄 Full error response: {result}")
+                    
                     if retry_count < max_retries:
-                        print(f"API Error {response.status} for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
-                        await asyncio.sleep(2)
+                        print(f"🔄 Retrying {section_title}... ({retry_count + 1}/{max_retries})")
+                        await asyncio.sleep(5)  # Longer delay for API errors
                         return await write_section(person_name, section_key, retry_count + 1)
                     else:
-                        print(f"API Error {response.status}: {error_msg}")
+                        print(f"💥 FINAL FAILURE for {section_title}: {error_msg}")
                         return f"Error: Failed to generate {section_title} after {max_retries} attempts. API Error: {error_msg}"
                         
         except asyncio.TimeoutError:
+            print(f"⏰ Timeout error for {section_title}")
             if retry_count < max_retries:
-                print(f"Timeout for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
-                await asyncio.sleep(2)
+                print(f"🔄 Retrying after timeout... ({retry_count + 1}/{max_retries})")
+                await asyncio.sleep(10)  # Longer delay for timeouts
                 return await write_section(person_name, section_key, retry_count + 1)
             else:
-                print("API request timed out after retries")
+                print(f"💥 FINAL TIMEOUT for {section_title}")
                 return f"Error: Request timed out for {section_title} after {max_retries} attempts. Please try again later."
         except Exception as e:
+            print(f"🔌 Connection error for {section_title}: {str(e)}")
             if retry_count < max_retries:
-                print(f"Connection error for {section_title}, retrying... ({retry_count + 1}/{max_retries})")
-                await asyncio.sleep(2)
+                print(f"🔄 Retrying after connection error... ({retry_count + 1}/{max_retries})")
+                await asyncio.sleep(10)
                 return await write_section(person_name, section_key, retry_count + 1)
             else:
-                print(f"API connection error: {str(e)}")
+                print(f"💥 FINAL CONNECTION ERROR for {section_title}: {str(e)}")
                 return f"Error: Connection failed for {section_title} after {max_retries} attempts. {str(e)}"
 
 async def write_metadata(person_name, metadata_key):
     """Generate metadata for Amazon KDP publishing"""
     
     metadata_title = METADATA_STRUCTURE[metadata_key]
+    
+    # Validate API configuration
+    if not OPENROUTER_API_KEY:
+        print("❌ ERROR: OPENROUTER_API_KEY not found for metadata generation")
+        return f"Error: Missing OpenRouter API key for {metadata_title}"
+    
+    print(f"🔧 Metadata API Config - Model: {MODEL}, Key: {OPENROUTER_API_KEY[:20]}...")
     
     # Create detailed prompts for metadata
     metadata_prompts = {
@@ -259,27 +293,40 @@ Books > Teen & Young Adult > Biographies""",
     
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as session:
         try:
+            print(f"🌐 Making metadata API request for {metadata_title}...")
+            
             async with session.post(
                 "https://openrouter.ai/api/v1/chat/completions",
                 headers=headers,
                 json=data
             ) as response:
-                result = await response.json()
+                print(f"📡 Metadata API Response Status: {response.status}")
+                
+                try:
+                    result = await response.json()
+                except Exception as json_error:
+                    print(f"❌ Metadata JSON Parse Error: {json_error}")
+                    response_text = await response.text()
+                    print(f"📄 Raw Metadata Response: {response_text[:500]}...")
+                    return f"Error: Invalid JSON response for {metadata_title}"
                 
                 if response.status == 200:
                     content = result["choices"][0]["message"]["content"]
                     if not content.strip():
+                        print(f"⚠️ Empty content returned for {metadata_title}")
                         return f"Error: Empty response from API for {metadata_title}"
+                    print(f"✅ Successfully generated {metadata_title}")
                     return content
                 else:
                     error_msg = result.get('error', {})
                     if isinstance(error_msg, dict):
                         error_msg = error_msg.get('message', 'Unknown error')
-                    print(f"API Error {response.status}: {error_msg}")
+                    print(f"❌ Metadata API Error {response.status}: {error_msg}")
+                    print(f"📄 Full metadata error response: {result}")
                     return f"Error generating metadata: {error_msg}"
         except asyncio.TimeoutError:
-            print("API request timed out")
+            print(f"⏰ Metadata API request timed out for {metadata_title}")
             return "Error: Request timed out. Please try again."
         except Exception as e:
-            print(f"API connection error: {str(e)}")
+            print(f"🔌 Metadata API connection error: {str(e)}")
             return f"Error connecting to API: {str(e)}"
