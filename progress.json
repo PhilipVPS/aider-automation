@@ -1,0 +1,30 @@
+{
+  "current_person": "Nikola Tesla",
+  "current_section": "cover_prompt",
+  "is_writing": false,
+  "completed_sections": [
+    "title_page",
+    "copyright",
+    "toc",
+    "chapter_1",
+    "chapter_2",
+    "chapter_3",
+    "chapter_4",
+    "chapter_5",
+    "chapter_6",
+    "chapter_7",
+    "chapter_8",
+    "conclusion",
+    "about_author"
+  ],
+  "completed_metadata": [
+    "title",
+    "subtitle",
+    "description",
+    "keywords",
+    "categories",
+    "cover_prompt"
+  ],
+  "chat_id": 5092818373,
+  "stage": "metadata"
+}

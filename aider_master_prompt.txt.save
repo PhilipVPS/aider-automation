@@ -1,0 +1,99 @@
+# MASTER PROMPT FOR AIDER: TELEGRAM AI BOOK BOT AUTOMATION
+
+Improve my existing Telegram AI Book Bot and make it fully autonomous on my VPS. Here are all the requirements:
+
+1️⃣ **Book Structure**
+- Ensure every book generated has the following structure, with only **ONE conclusion**:
+  - Title Page
+  - Copyright
+  - Table of Contents
+  - Chapter 1
+  - Chapter 2
+  - Chapter 3
+  - Chapter 4
+  - Chapter 5
+  - Chapter 6
+  - Chapter 7
+  - Chapter 8
+  - Conclusion
+  - About the Author
+
+- Fix any loose prompts inside:
+  - `agents/writer_agent.py`
+- Ensure chapters and conclusion are **not duplicated**.
+
+2️⃣ **Markdown → PDF + EPUB Conversion**
+- Automatically convert the generated Markdown file to both PDF and EPUB formats.
+- Use **Pandoc** for conversion.
+- Install Pandoc if not installed:
+
+apt update
+apt install pandoc -y
+
+- Add conversion commands after Markdown generation:
+
+pandoc <book>.md -o <book>.pdf
+pandoc <book>.md -o <book>.epub
+
+- Save all outputs inside:
+- `output_books/`
+
+3️⃣ **Telegram Delivery**
+- After conversion, automatically send **PDF and EPUB files** to the user via Telegram.
+- Use `send_document` in `telegram_bot.py`:
+```python
+await bot.send_document(chat_id, open(pdf_file,'rb'))
+await bot.send_document(chat_id, open(epub_file,'rb'))
+
+Telegram should show Download buttons for both PDF and EPUB.
+
+4️⃣ Fully Autonomous Bot
+
+Ensure the bot runs 24/7 inside tmux on VPS.
+
+No PC, MobaXterm, or manual commands required after initial start.
+
+Confirm bot works independently:
+
+tmux ls
+
+Should show something like: bookbot: 1 windows
+
+5️⃣ Branding & Metadata
+
+Automatically include brand info on Title Page:
+
+Legacy Legends Press
+Educational Biographies for Curious Minds
+
+ISBN can be left as: To be assigned or removed.
+
+6️⃣ Optional Future Enhancements (For Mass Book Production)
+
+Ability to generate long books (20,000+ words)
+
+Create KDP metadata automatically
+
+Generate cover prompts automatically
+
+Store all generated books for later use
+
+Prepare system for mass automation (100+ books/month)
+
+✅ Files to be modified by Aider automatically:
+
+agents/writer_agent.py
+
+telegram_bot.py
+
+full_auto_bookbot.sh
+
+✅ Outcome:
+
+User sends command: /writebook Nikola Tesla
+
+VPS generates Markdown, converts to PDF/EPUB, and sends files to Telegram automatically.
+
+Works 24/7 with no PC or terminal open.
+
+Fully autonomous AI Book Factory on VPS.

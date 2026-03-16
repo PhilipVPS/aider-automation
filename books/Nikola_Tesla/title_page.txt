@@ -1,0 +1,16 @@
+Certainly! Below is a professional title page formatted in Markdown for the biography "Nikola Tesla: The Inspiring Story" by S.B. Philip, suitable for KDP publishing.
+
+```markdown
+# Nikola Tesla: The Inspiring Story
+
+## An Inspiring Biography for Young Readers (Ages 9-14)
+
+### By S.B. Philip
+
+#### Published by Legacy Legends Press
+
+---
+
+```
+
+This format includes the title, subtitle, author name, and publisher information, with appropriate spacing and headers for a clean and professional look.

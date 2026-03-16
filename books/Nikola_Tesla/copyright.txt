@@ -1,0 +1,27 @@
+Certainly! Below is a professional copyright page formatted in Markdown for "Nikola Tesla: The Inspiring Story" by S.B. Philip, Legacy Legends Press.
+
+```markdown
+# Copyright Page
+
+**Nikola Tesla: The Inspiring Story**  
+by S.B. Philip  
+Legacy Legends Press  
+
+---
+
+© 2024 S.B. Philip. All rights reserved.  
+
+ISBN: [INSERT ISBN HERE]  
+
+---
+
+## Disclaimer
+
+This book is a biographical account based on historical records and personal interpretations. While every effort has been made to ensure the accuracy of the information presented, the author and publisher do not warrant its completeness or reliability. The events and characters described herein are intended to inspire and educate, and should not be considered definitive or exhaustive.
+
+---
+
+**All rights reserved.** No part of this publication may be reproduced, distributed, or transmitted in any form or by any means, including photocopying, recording, or other electronic or mechanical methods, without the prior written permission of the publisher, except in the case of brief quotations embodied in critical reviews and certain other noncommercial uses permitted by copyright law.
+```
+
+Feel free to replace the `[INSERT ISBN HERE]` placeholder with the actual ISBN number when it becomes available.
