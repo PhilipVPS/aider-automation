@@ -9,6 +9,10 @@ load_dotenv()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 MODEL = os.getenv("MODEL", "openai/gpt-4o-mini")
 
+# Debug: Print the actual model being used
+print(f"🔧 MODEL from environment: {MODEL}")
+print(f"🔧 Raw MODEL env var: {os.getenv('MODEL')}")
+
 # Complete book structure for Amazon KDP publishing
 BOOK_STRUCTURE = {
     "title_page": "Title Page",
@@ -53,6 +57,7 @@ async def write_section(person_name, section_key, retry_count=0):
         return f"Error: Missing model configuration for {section_title}"
     
     print(f"🔧 API Config - Model: {MODEL}")
+    print(f"🔧 Confirmed MODEL variable: {MODEL}")
     print(f"🔧 API Key: {OPENROUTER_API_KEY[:20]}...{OPENROUTER_API_KEY[-4:]}")
     print(f"🔧 API Endpoint: https://openrouter.ai/api/v1/chat/completions")
     
@@ -154,6 +159,8 @@ Use proper Markdown formatting with page number placeholders.""",
         "max_tokens": max_tokens,
         "temperature": 0.7
     }
+    
+    print(f"🔧 Final request model: {data['model']}")
     
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as session:
         try:
@@ -308,6 +315,8 @@ Books > Teen & Young Adult > Biographies""",
         "max_tokens": 1500,
         "temperature": 0.7
     }
+    
+    print(f"🔧 Final metadata request model: {data['model']}")
     
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as session:
         try:

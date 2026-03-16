@@ -64,6 +64,8 @@ tmux new-session -d -s $SESSION_NAME
 # Load environment variables and start the bot
 tmux send-keys -t $SESSION_NAME "cd $SCRIPT_DIR" Enter
 tmux send-keys -t $SESSION_NAME "export \$(cat .env | grep -v '^#' | xargs) 2>/dev/null" Enter
+tmux send-keys -t $SESSION_NAME "export MODEL=openai/gpt-4o-mini" Enter
+tmux send-keys -t $SESSION_NAME "echo \"Model set to: \$MODEL\"" Enter
 tmux send-keys -t $SESSION_NAME "python3 telegram_bot.py" Enter
 
 # Wait for bot to start
