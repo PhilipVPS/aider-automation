@@ -315,7 +315,8 @@ async def autonomous_writing_loop():
         try:
             progress = await load_progress()
             
-            if not progress["is_writing"] or not progress["current_person"]:
+            # Only continue if explicitly writing AND has current person
+            if not progress.get("is_writing", False) or not progress.get("current_person"):
                 await asyncio.sleep(10)
                 continue
             
@@ -491,6 +492,14 @@ async def main():
     print("📚 Autonomous Amazon KDP publishing system ready")
     print("🔄 Designed for 24/7 VPS operation")
     print("🚀 Generates complete book packages automatically")
+    print("⏸️ Waiting for /writebook command to start generation...")
+
+    # Clear any existing writing state on startup to prevent auto-resume
+    progress = await load_progress()
+    if progress.get("is_writing", False):
+        print("🛑 Clearing previous writing state on startup")
+        progress["is_writing"] = False
+        await save_progress(progress)
 
     # Start the writing loop
     asyncio.create_task(autonomous_writing_loop())
